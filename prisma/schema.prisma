@@ -1,0 +1,65 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Owner {
+  id              String      @id @default(uuid())
+  name            String
+  phone           String
+  sharePercentage Float       @default(20)
+  simNumbers      SimNumber[]
+  createdAt       DateTime    @default(now())
+
+  @@map("owners")
+}
+
+model SimNumber {
+  id               String    @id @default(uuid())
+  phoneNumber      String    @unique
+  simName          String?
+  ownerId          String
+  owner            Owner     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  registrationDate DateTime  @default(now())
+  lastWinDate      DateTime?
+  totalWins        Int       @default(0)
+  totalPrize       Float     @default(0)
+  totalMyCut       Float     @default(0)
+  isBanned         Boolean   @default(false)
+  wins             Win[]
+  createdAt        DateTime  @default(now())
+
+  @@index([ownerId])
+  @@index([isBanned])
+  @@index([lastWinDate])
+  @@index([phoneNumber])
+  @@map("sim_numbers")
+}
+
+model Win {
+  id                   String    @id @default(uuid())
+  simNumberId          String
+  simNumber            SimNumber @relation(fields: [simNumberId], references: [id], onDelete: Cascade)
+  winDatetime          DateTime  @default(now())
+  prizeAmount          Float
+  ownerAmount          Float
+  myCut                Float
+  actualReceivedAmount Float?
+  isReceivedFromGame   Boolean   @default(false)
+  isPaidToMe           Boolean   @default(false)
+  createdAt            DateTime  @default(now())
+
+  @@index([simNumberId])
+  @@index([isPaidToMe])
+  @@index([isReceivedFromGame])
+  @@index([winDatetime])
+  @@map("wins")
+}
