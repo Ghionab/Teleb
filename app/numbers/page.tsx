@@ -63,6 +63,7 @@ interface SimNumber {
   owner?: { id: string; name: string; sharePercentage: number } | null;
   customSharePercentage?: number | null;
   lastWin?: WinInfo | null;
+  wins?: WinInfo[];
 }
 
 interface Owner {
