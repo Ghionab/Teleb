@@ -43,7 +43,7 @@ interface Win {
   winDatetime: string;
   prizeAmount: number;
   myCut: number;
-  prizeStatus: string;
+  prizeStatus: PrizeStatus;
 }
 
 interface SimDetail {
@@ -55,6 +55,8 @@ interface SimDetail {
   totalMyCut: number;
   lastWinDate?: string | null;
   isBanned: boolean;
+  isOnCooldown: boolean;
+  unpaidCount: number;
   registrationDate: string;
   owner?: { id: string; name: string; sharePercentage: number; phone: string } | null;
   customSharePercentage?: number | null;

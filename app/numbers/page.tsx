@@ -43,6 +43,7 @@ type FilterType = "all" | "unpaid" | "won" | "not_started" | "banned";
 type PrizeStatus = "PROCESSING" | "UNPAID" | "PAID";
 
 interface WinInfo {
+  id: string;
   prizeAmount: number;
   myCut: number;
   winDatetime: string;
@@ -71,7 +72,6 @@ interface Owner {
   name: string;
   sharePercentage: number;
 }
-
 const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
   PROCESSING: { label: "Processing", color: "text-amber-400", bg: "bg-amber-500/10" },
   UNPAID: { label: "Unpaid", color: "text-rose-400", bg: "bg-rose-500/10" },

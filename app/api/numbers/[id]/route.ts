@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { calculateRevenue } from "@/lib/utils";
+import { calculateRevenue, isOnCooldown } from "@/lib/utils";
 import { PrizeStatus } from "@prisma/client";
 
 // GET /api/numbers/[id]
@@ -25,7 +25,15 @@ export async function GET(
       return NextResponse.json({ error: "Number not found" }, { status: 404 });
     }
 
-    return NextResponse.json(number);
+    // Calculate computed fields
+    const isOnCooldownValue = isOnCooldown(number.lastWinDate);
+    const unpaidCount = number.wins.filter(w => w.prizeStatus !== PrizeStatus.PAID).length;
+
+    return NextResponse.json({
+      ...number,
+      isOnCooldown: isOnCooldownValue,
+      unpaidCount,
+    });
   } catch (error) {
     console.error("GET /api/numbers/[id] error:", error);
     return NextResponse.json({ error: "Failed to fetch number" }, { status: 500 });
