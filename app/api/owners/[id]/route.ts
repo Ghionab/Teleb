@@ -15,10 +15,14 @@ export async function GET(
         simNumbers: {
           include: {
             wins: {
+              orderBy: { winDatetime: "desc" },
               select: {
+                id: true,
                 prizeAmount: true,
                 myCut: true,
+                ownerAmount: true,
                 prizeStatus: true,
+                winDatetime: true,
               },
             },
           },
@@ -42,6 +46,15 @@ export async function GET(
         .reduce((wSum, w) => wSum + w.myCut, 0);
     }, 0);
 
+    // Build flattened win list for easy reporting
+    const allWins = owner.simNumbers.flatMap(sim => 
+      sim.wins.map(win => ({
+        ...win,
+        simPhone: sim.phoneNumber,
+        simName: sim.simName,
+      }))
+    ).sort((a, b) => new Date(b.winDatetime).getTime() - new Date(a.winDatetime).getTime());
+
     return NextResponse.json({
       id: owner.id,
       name: owner.name,
@@ -61,8 +74,9 @@ export async function GET(
         totalMyCut: sim.totalMyCut,
         lastWinDate: sim.lastWinDate,
         isBanned: sim.isBanned,
-        lastWin: sim.wins[0] || null,
+        wins: sim.wins, // Include all wins
       })),
+      allWins, // Flattened win list
     });
   } catch (error) {
     console.error("GET /api/owners/[id] error:", error);
