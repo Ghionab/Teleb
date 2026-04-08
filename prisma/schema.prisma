@@ -23,19 +23,20 @@ model Owner {
 }
 
 model SimNumber {
-  id               String    @id @default(uuid())
-  phoneNumber      String    @unique
-  simName          String?
-  ownerId          String
-  owner            Owner     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  registrationDate DateTime  @default(now())
-  lastWinDate      DateTime?
-  totalWins        Int       @default(0)
-  totalPrize       Float     @default(0)
-  totalMyCut       Float     @default(0)
-  isBanned         Boolean   @default(false)
-  wins             Win[]
-  createdAt        DateTime  @default(now())
+  id                 String    @id @default(uuid())
+  phoneNumber        String    @unique
+  simName            String?   // Optional nickname per SIM
+  ownerId            String?   // Nullable - SIM can have no owner
+  owner              Owner?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  customSharePercentage Float?  // Used when owner is null
+  registrationDate   DateTime  @default(now())
+  lastWinDate        DateTime?
+  totalWins          Int       @default(0)
+  totalPrize         Float     @default(0)
+  totalMyCut         Float     @default(0)
+  isBanned           Boolean   @default(false)
+  wins               Win[]
+  createdAt          DateTime  @default(now())
 
   @@index([ownerId])
   @@index([isBanned])
@@ -44,22 +45,30 @@ model SimNumber {
   @@map("sim_numbers")
 }
 
+enum PrizeStatus {
+  PROCESSING
+  UNPAID
+  PAID
+}
+
 model Win {
-  id                   String    @id @default(uuid())
+  id                   String      @id @default(uuid())
   simNumberId          String
-  simNumber            SimNumber @relation(fields: [simNumberId], references: [id], onDelete: Cascade)
-  winDatetime          DateTime  @default(now())
+  simNumber            SimNumber   @relation(fields: [simNumberId], references: [id], onDelete: Cascade)
+  winDatetime          DateTime    @default(now())
   prizeAmount          Float
+  prizeStatus          PrizeStatus @default(PROCESSING)  // Processing, Unpaid, Paid
   ownerAmount          Float
   myCut                Float
   actualReceivedAmount Float?
-  isReceivedFromGame   Boolean   @default(false)
-  isPaidToMe           Boolean   @default(false)
-  createdAt            DateTime  @default(now())
+  isReceivedFromGame   Boolean     @default(false)
+  isPaidToMe           Boolean     @default(false)
+  createdAt            DateTime    @default(now())
 
   @@index([simNumberId])
   @@index([isPaidToMe])
   @@index([isReceivedFromGame])
+  @@index([prizeStatus])
   @@index([winDatetime])
   @@map("wins")
 }

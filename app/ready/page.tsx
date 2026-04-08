@@ -1,13 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Clock, Trophy, Smartphone } from "lucide-react";
+import { 
+  CheckCircle2, 
+  Clock, 
+  Trophy, 
+  Smartphone,
+  ChevronRight,
+  Loader2,
+} from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { RegisterWinDialog } from "@/components/wins/RegisterWinDialog";
-import { formatDate, getDaysAgo } from "@/lib/utils";
-import Link from "next/link";
+import { SimDetailModal } from "@/components/numbers/SimDetailModal";
+import { formatDate, getDaysAgo, getDaysUntilReady } from "@/lib/utils";
 
 interface ReadySim {
   id: string;
@@ -15,8 +22,10 @@ interface ReadySim {
   simName?: string | null;
   totalWins: number;
   lastWinDate?: string | null;
-  owner: { id: string; name: string; sharePercentage: number };
-  wins: Array<{ winDatetime: string; prizeAmount: number }>;
+  isOnCooldown: boolean;
+  owner?: { id: string; name: string; sharePercentage: number } | null;
+  customSharePercentage?: number | null;
+  wins: Array<{ winDatetime: string; prizeAmount: number; myCut: number }>;
 }
 
 export default function ReadyPage() {
@@ -25,6 +34,8 @@ export default function ReadyPage() {
   const [loading, setLoading] = useState(true);
   const [winOpen, setWinOpen] = useState(false);
   const [winSim, setWinSim] = useState<ReadySim | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [selectedSimId, setSelectedSimId] = useState<string | null>(null);
 
   async function fetchReady() {
     setLoading(true);
@@ -44,41 +55,45 @@ export default function ReadyPage() {
     fetchReady();
   }, []);
 
+  function openDetail(simId: string) {
+    setSelectedSimId(simId);
+    setDetailOpen(true);
+  }
+
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-4 animate-fade-in">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold gradient-text">Ready to Play</h1>
-          <p className="text-muted-foreground text-sm mt-1">
+          <h1 className="text-xl font-bold gradient-text">Ready to Play</h1>
+          <p className="text-muted-foreground text-xs mt-0.5">
             Numbers with cooldown expired
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="glass-card rounded-xl px-4 py-2 flex items-center gap-2">
-            <div className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse-slow" />
+        <div className="flex items-center gap-2">
+          <div className="glass-card rounded-lg px-3 py-1.5 flex items-center gap-2">
+            <div className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
             <span className="text-sm font-semibold text-emerald-400">{count}</span>
-            <span className="text-xs text-muted-foreground">ready today</span>
+            <span className="text-xs text-muted-foreground">ready</span>
           </div>
         </div>
       </div>
 
+      {/* Ready List - Compact Layout */}
       {loading ? (
-        <div className="space-y-3">
-          {[...Array(5)].map((_, i) => (
-            <div key={i} className="h-20 bg-card rounded-xl shimmer-bg" />
-          ))}
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
       ) : numbers.length === 0 ? (
-        <div className="text-center py-16">
-          <Clock className="h-12 w-12 mx-auto mb-3 text-muted-foreground opacity-30" />
-          <p className="text-muted-foreground font-medium">No numbers ready yet</p>
-          <p className="text-sm text-muted-foreground mt-1">
+        <div className="text-center py-12">
+          <Clock className="h-10 w-10 mx-auto mb-2 text-muted-foreground opacity-30" />
+          <p className="text-sm text-muted-foreground font-medium">No numbers ready yet</p>
+          <p className="text-xs text-muted-foreground mt-1">
             Numbers become ready 7 days after their last win
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2">
           {numbers.map((sim) => {
             const neverWon = !sim.lastWinDate;
             const lastWinStr = sim.wins[0]?.winDatetime;
@@ -86,48 +101,46 @@ export default function ReadyPage() {
             return (
               <Card
                 key={sim.id}
-                className="glass-card hover:-translate-y-0.5 transition-all duration-200"
+                className="border-border/50 hover:border-border transition-colors"
               >
-                <CardContent className="p-4">
-                  <div className="flex items-center gap-4">
+                <CardContent className="p-3">
+                  <div className="flex items-center gap-3">
                     {/* Status indicator */}
-                    <div className="h-10 w-10 rounded-xl bg-emerald-500/20 flex items-center justify-center shrink-0">
-                      <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+                    <div className="h-8 w-8 rounded-lg bg-emerald-500/10 flex items-center justify-center shrink-0">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                     </div>
 
                     {/* Info */}
-                    <div className="flex-1 min-w-0">
+                    <div 
+                      className="flex-1 min-w-0 cursor-pointer"
+                      onClick={() => openDetail(sim.id)}
+                    >
                       <div className="flex items-center gap-2 flex-wrap">
-                        <Link href={`/numbers/${sim.id}`}>
-                          <span className="text-sm font-semibold hover:text-primary transition-colors cursor-pointer">
-                            {sim.phoneNumber}
-                          </span>
-                        </Link>
+                        <span className="font-medium text-sm">{sim.phoneNumber}</span>
                         {sim.simName && (
                           <span className="text-xs text-muted-foreground">
                             — {sim.simName}
                           </span>
                         )}
                         {neverWon ? (
-                          <Badge variant="new">Never Won</Badge>
+                          <Badge variant="outline" className="text-[10px] px-1.5 py-0">Never Won</Badge>
                         ) : (
-                          <Badge variant="ready">Ready</Badge>
+                          <Badge className="bg-emerald-500/20 text-emerald-400 text-[10px] px-1.5 py-0 hover:bg-emerald-500/30">Ready</Badge>
                         )}
                       </div>
-                      <div className="flex items-center gap-3 mt-1">
-                        <span className="text-xs text-muted-foreground">
-                          {sim.owner.name} · {sim.totalWins} win{sim.totalWins !== 1 ? "s" : ""}
-                        </span>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
+                        <span>{sim.owner?.name || "Unassigned"}</span>
+                        {sim.owner && <span>· {sim.owner.sharePercentage}%</span>}
+                        {!sim.owner && sim.customSharePercentage && (
+                          <span>· Custom {sim.customSharePercentage}%</span>
+                        )}
+                        <span>·</span>
+                        <span>{sim.totalWins} win{sim.totalWins !== 1 ? "s" : ""}</span>
                         {lastWinStr && (
                           <>
-                            <span className="text-xs text-muted-foreground">·</span>
-                            <span className="text-xs text-muted-foreground">
-                              Last win: {formatDate(lastWinStr)} ({getDaysAgo(lastWinStr)})
-                            </span>
+                            <span>·</span>
+                            <span>Last win: {formatDate(lastWinStr)} ({getDaysAgo(lastWinStr)})</span>
                           </>
-                        )}
-                        {neverWon && (
-                          <span className="text-xs text-sky-400">First play opportunity</span>
                         )}
                       </div>
                     </div>
@@ -135,15 +148,14 @@ export default function ReadyPage() {
                     {/* Action */}
                     <Button
                       size="sm"
-                      className="gap-1.5 shrink-0"
+                      className="gap-1.5 shrink-0 text-xs h-8"
                       onClick={() => {
                         setWinSim(sim);
                         setWinOpen(true);
                       }}
-                      id={`ready-win-${sim.id}`}
                     >
-                      <Trophy className="h-3.5 w-3.5" />
-                      Register Win
+                      <Trophy className="h-3 w-3" />
+                      Win
                     </Button>
                   </div>
                 </CardContent>
@@ -163,11 +175,21 @@ export default function ReadyPage() {
                 id: winSim.id,
                 phoneNumber: winSim.phoneNumber,
                 simName: winSim.simName,
-                owner: winSim.owner,
+                owner: winSim.owner ? {
+                  name: winSim.owner.name,
+                  sharePercentage: winSim.owner.sharePercentage,
+                } : null,
               }
             : null
         }
         onSuccess={fetchReady}
+      />
+
+      {/* SIM Detail Modal */}
+      <SimDetailModal
+        simId={selectedSimId}
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
       />
     </div>
   );

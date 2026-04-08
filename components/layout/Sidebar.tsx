@@ -11,7 +11,7 @@ import {
   Trophy,
   Menu,
   X,
-  Zap,
+  History,
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,12 @@ const navItems = [
     href: "/ready",
     icon: CheckCircle2,
     description: "Cooldown expired",
+  },
+  {
+    label: "Win History",
+    href: "/history",
+    icon: History,
+    description: "All wins",
   },
   {
     label: "Unpaid Wins",

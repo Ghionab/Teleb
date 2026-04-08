@@ -24,14 +24,17 @@ interface DashboardData {
     totalNumbers: number;
     totalWins: number;
     totalEarned: number;
-    iOweAdmin: number;
-    checkingCount: number;
+    outstandingAmount: number;
+    processingCount: number;
+    unpaidCount: number;
+    paidCount: number;
   };
   recentWins: Array<{
     id: string;
     prizeAmount: number;
     myCut: number;
     winDatetime: string;
+    prizeStatus: string;
     isPaidToMe: boolean;
     isReceivedFromGame: boolean;
     simNumber: { phoneNumber: string; simName?: string | null };
@@ -175,8 +178,8 @@ export default function DashboardPage() {
         />
         <StatCard
           title="I Owe Admin"
-          value={`${formatCurrency(stats?.iOweAdmin ?? 0)} ETB`}
-          subtitle="Unpaid to admin"
+          value={`${formatCurrency(stats?.outstandingAmount ?? 0)} ETB`}
+          subtitle="Outstanding payments"
           icon={AlertCircle}
           iconColor="bg-red-500/20 text-red-400"
           glowColor="glow-red"
@@ -193,8 +196,8 @@ export default function DashboardPage() {
               Money Status
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between py-3 border-b border-border">
+          <CardContent className="space-y-3">
+            <div className="flex items-center justify-between py-2 border-b border-border">
               <div className="flex items-center gap-2">
                 <div className="h-2 w-2 rounded-full bg-emerald-400" />
                 <span className="text-sm text-muted-foreground">My Total Cut</span>
@@ -203,25 +206,27 @@ export default function DashboardPage() {
                 {formatCurrency(stats?.totalEarned ?? 0)} ETB
               </span>
             </div>
-            <div className="flex items-center justify-between py-3 border-b border-border">
+            <div className="flex items-center justify-between py-2 border-b border-border">
               <div className="flex items-center gap-2">
-                <div className="h-2 w-2 rounded-full bg-red-400" />
-                <span className="text-sm text-muted-foreground">I Owe Admin</span>
+                <div className="h-2 w-2 rounded-full bg-rose-400" />
+                <span className="text-sm text-muted-foreground">Outstanding</span>
               </div>
-              <span className="font-semibold text-red-400">
-                {formatCurrency(stats?.iOweAdmin ?? 0)} ETB
+              <span className="font-semibold text-rose-400">
+                {formatCurrency(stats?.outstandingAmount ?? 0)} ETB
               </span>
             </div>
-            <div className="flex items-center justify-between py-3">
-              <div className="flex items-center gap-2">
-                <div className="h-2 w-2 rounded-full bg-amber-400 animate-pulse-slow" />
-                <span className="text-sm text-muted-foreground">Checking</span>
+            <div className="grid grid-cols-3 gap-2 pt-1">
+              <div className="text-center p-2 rounded-lg bg-amber-500/10">
+                <p className="text-xs text-muted-foreground">Processing</p>
+                <p className="text-sm font-semibold text-amber-400">{stats?.processingCount ?? 0}</p>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-amber-400">
-                  {stats?.checkingCount ?? 0}
-                </span>
-                <span className="text-xs text-muted-foreground">wins</span>
+              <div className="text-center p-2 rounded-lg bg-rose-500/10">
+                <p className="text-xs text-muted-foreground">Unpaid</p>
+                <p className="text-sm font-semibold text-rose-400">{stats?.unpaidCount ?? 0}</p>
+              </div>
+              <div className="text-center p-2 rounded-lg bg-emerald-500/10">
+                <p className="text-xs text-muted-foreground">Paid</p>
+                <p className="text-sm font-semibold text-emerald-400">{stats?.paidCount ?? 0}</p>
               </div>
             </div>
           </CardContent>
@@ -278,10 +283,12 @@ export default function DashboardPage() {
                       </p>
                     </div>
                     <div className="flex flex-col gap-1 shrink-0">
-                      {win.isReceivedFromGame ? (
+                      {win.prizeStatus === "PAID" ? (
                         <CheckCircle className="h-3.5 w-3.5 text-emerald-400" />
+                      ) : win.prizeStatus === "UNPAID" ? (
+                        <Clock className="h-3.5 w-3.5 text-rose-400" />
                       ) : (
-                        <Clock className="h-3.5 w-3.5 text-amber-400 animate-pulse-slow" />
+                        <Clock className="h-3.5 w-3.5 text-amber-400 animate-pulse" />
                       )}
                     </div>
                   </div>

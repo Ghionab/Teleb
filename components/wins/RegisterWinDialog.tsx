@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Trophy, Calculator, Clock, AlertTriangle } from "lucide-react";
+import { Trophy, Calculator, Clock, AlertTriangle, Flag } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -26,7 +26,7 @@ interface SimOption {
   id: string;
   phoneNumber: string;
   simName?: string | null;
-  owner: { name: string; sharePercentage: number };
+  owner?: { name: string; sharePercentage: number } | null;
 }
 
 interface RegisterWinDialogProps {
@@ -47,6 +47,7 @@ export function RegisterWinDialog({
   const [prizeAmount, setPrizeAmount] = useState("");
   const [actualReceived, setActualReceived] = useState("");
   const [winDatetime, setWinDatetime] = useState("");
+  const [prizeStatus, setPrizeStatus] = useState<"PROCESSING" | "UNPAID" | "PAID">("PROCESSING");
   const [loading, setLoading] = useState(false);
   const [loadingSims, setLoadingSims] = useState(false);
   const [error, setError] = useState("");
@@ -55,8 +56,10 @@ export function RegisterWinDialog({
   const selectedSim = preselectedSim || sims.find((s) => s.id === selectedSimId);
   const prize = parseFloat(prizeAmount) || 0;
   const ownerAmount = prize * 0.75;
+  // Use owner's share percentage if available, otherwise use default 20%
+  const sharePercentage = selectedSim?.owner?.sharePercentage ?? 20;
   const myCut = selectedSim
-    ? ownerAmount * (selectedSim.owner.sharePercentage / 100)
+    ? ownerAmount * (sharePercentage / 100)
     : 0;
 
   useEffect(() => {
@@ -93,10 +96,13 @@ export function RegisterWinDialog({
     setError("");
 
     const simId = preselectedSim ? preselectedSim.id : selectedSimId;
-    if (!simId || !prizeAmount) {
-      setError("Please select a SIM and enter a prize amount.");
+    if (!simId) {
+      setError("Please select a SIM.");
       return;
     }
+
+    // Prize amount is optional - default to 0
+    const prize = prizeAmount ? parseFloat(prizeAmount) : 0;
 
     setLoading(true);
     try {
@@ -105,9 +111,10 @@ export function RegisterWinDialog({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           simNumberId: simId,
-          prizeAmount: parseFloat(prizeAmount),
+          prizeAmount: prize,
           winDatetime,
           actualReceivedAmount: actualReceived ? parseFloat(actualReceived) : undefined,
+          prizeStatus,
         }),
       });
 
@@ -120,7 +127,9 @@ export function RegisterWinDialog({
 
       toast({
         title: "Win registered! 🏆",
-        description: `Prize: ${formatCurrency(prize)} ETB — My Cut: ${formatCurrency(myCut)} ETB`,
+        description: prize > 0 
+          ? `Prize: ${formatCurrency(prize)} ETB — My Cut: ${formatCurrency(myCut)} ETB`
+          : "Win recorded with no prize",
         variant: "success",
       });
 
@@ -128,6 +137,7 @@ export function RegisterWinDialog({
       setPrizeAmount("");
       setActualReceived("");
       setSelectedSimId("");
+      setPrizeStatus("PROCESSING");
       onOpenChange(false);
       onSuccess?.();
     } catch {
@@ -171,7 +181,7 @@ export function RegisterWinDialog({
                       {sim.simName ? ` — ${sim.simName}` : ""}
                       {" "}
                       <span className="text-muted-foreground">
-                        ({sim.owner.name})
+                        ({sim.owner?.name || "Unassigned"})
                       </span>
                     </SelectItem>
                   ))}
@@ -192,15 +202,17 @@ export function RegisterWinDialog({
             </div>
           )}
 
-          {/* Prize Amount */}
+          {/* Prize Amount - Now Optional */}
           <div className="space-y-2">
-            <Label htmlFor="prize-amount">Prize Amount (ETB)</Label>
+            <Label htmlFor="prize-amount">
+              Prize Amount (optional)
+            </Label>
             <Input
               id="prize-amount"
               type="number"
               step="0.01"
               min="0"
-              placeholder="Enter prize amount..."
+              placeholder="Leave empty if no prize..."
               value={prizeAmount}
               onChange={(e) => setPrizeAmount(e.target.value)}
             />
@@ -236,6 +248,39 @@ export function RegisterWinDialog({
             />
           </div>
 
+          {/* Prize Status */}
+          <div className="space-y-2">
+            <Label htmlFor="prize-status">
+              <Flag className="h-3.5 w-3.5 inline mr-1" />
+              Prize Status
+            </Label>
+            <Select value={prizeStatus} onValueChange={(v) => setPrizeStatus(v as "PROCESSING" | "UNPAID" | "PAID")}>
+              <SelectTrigger id="prize-status">
+                <SelectValue placeholder="Select status..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="PROCESSING">
+                  <span className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-amber-400" />
+                    Processing (not received yet)
+                  </span>
+                </SelectItem>
+                <SelectItem value="UNPAID">
+                  <span className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-rose-400" />
+                    Unpaid (received, not paid to admin)
+                  </span>
+                </SelectItem>
+                <SelectItem value="PAID">
+                  <span className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                    Paid (fully settled)
+                  </span>
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
           {/* Revenue Preview */}
           {prize > 0 && (
             <div className="rounded-xl bg-secondary/60 border border-border p-4 space-y-2">
@@ -255,7 +300,7 @@ export function RegisterWinDialog({
               </div>
               <div className="flex justify-between text-sm border-t border-border pt-2">
                 <span className="text-muted-foreground">
-                  My Cut ({selectedSim?.owner.sharePercentage ?? 20}% of owner)
+                  My Cut ({sharePercentage}% of owner)
                 </span>
                 <span className="font-semibold text-emerald-400">
                   {formatCurrency(myCut)} ETB

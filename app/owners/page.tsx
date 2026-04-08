@@ -10,6 +10,9 @@ import {
   Smartphone,
   Trophy,
   Wallet,
+  ChevronRight,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,6 +25,9 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { OwnerDetailModal } from "@/components/owners/OwnerDetailModal";
+import { SimDetailModal } from "@/components/numbers/SimDetailModal";
 import { formatCurrency } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 
@@ -34,7 +40,7 @@ interface Owner {
   totalWins: number;
   totalPrize: number;
   totalMyCut: number;
-  createdAt: string;
+  remainingMyCut: number;
 }
 
 export default function OwnersPage() {
@@ -54,6 +60,12 @@ export default function OwnersPage() {
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editShare, setEditShare] = useState("");
+
+  // Detail modals
+  const [ownerDetailOpen, setOwnerDetailOpen] = useState(false);
+  const [selectedOwnerId, setSelectedOwnerId] = useState<string | null>(null);
+  const [simDetailOpen, setSimDetailOpen] = useState(false);
+  const [selectedSimId, setSelectedSimId] = useState<string | null>(null);
 
   async function fetchOwners() {
     setLoading(true);
@@ -91,7 +103,7 @@ export default function OwnersPage() {
       toast({ title: "Error", description: data.error, variant: "destructive" });
       return;
     }
-    toast({ title: "Owner added!", description: newName, variant: "success" });
+    toast({ title: "Owner added!", description: newName });
     setAddOpen(false);
     setNewName("");
     setNewPhone("");
@@ -115,77 +127,126 @@ export default function OwnersPage() {
       toast({ title: "Error updating owner", variant: "destructive" });
       return;
     }
-    toast({ title: "Owner updated!", variant: "success" });
+    toast({ title: "Owner updated!" });
     setEditOpen(false);
     fetchOwners();
   }
 
   async function handleDelete(owner: Owner) {
-    if (!confirm(`Delete owner "${owner.name}"? This cannot be undone.`)) return;
+    if (!confirm(`Delete owner "${owner.name}"? Their SIMs will become unassigned.`)) return;
     const res = await fetch(`/api/owners/${owner.id}`, { method: "DELETE" });
     const data = await res.json();
     if (!res.ok) {
       toast({ title: "Cannot delete", description: data.error, variant: "destructive" });
       return;
     }
-    toast({ title: "Owner deleted", variant: "success" });
+    toast({ title: "Owner deleted", description: data.message });
     fetchOwners();
   }
 
+  function openOwnerDetail(ownerId: string) {
+    setSelectedOwnerId(ownerId);
+    setOwnerDetailOpen(true);
+  }
+
+  function openSimDetail(simId: string) {
+    setSelectedSimId(simId);
+    setSimDetailOpen(true);
+  }
+
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-4 animate-fade-in">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold gradient-text">Owners</h1>
-          <p className="text-muted-foreground text-sm mt-1">
+          <h1 className="text-xl font-bold gradient-text">Owners</h1>
+          <p className="text-muted-foreground text-xs mt-0.5">
             {owners.length} registered owner{owners.length !== 1 ? "s" : ""}
           </p>
         </div>
-        <Button onClick={() => setAddOpen(true)} className="gap-2" id="add-owner-btn">
+        <Button onClick={() => setAddOpen(true)} size="sm" className="gap-1.5">
           <Plus className="h-4 w-4" />
           Add Owner
         </Button>
       </div>
 
+      {/* Owners List - Compact Layout */}
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {[...Array(4)].map((_, i) => (
-            <div key={i} className="h-40 bg-card rounded-xl shimmer-bg" />
-          ))}
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
       ) : owners.length === 0 ? (
-        <div className="text-center py-16">
-          <Users className="h-12 w-12 mx-auto mb-3 text-muted-foreground opacity-30" />
-          <p className="text-muted-foreground">No owners yet</p>
-          <Button onClick={() => setAddOpen(true)} variant="ghost" className="mt-3 gap-2">
-            <Plus className="h-4 w-4" /> Add first owner
-          </Button>
+        <div className="text-center py-12">
+          <Users className="h-10 w-10 mx-auto mb-2 text-muted-foreground opacity-30" />
+          <p className="text-sm text-muted-foreground">No owners yet</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="space-y-2">
           {owners.map((owner) => (
-            <Card key={owner.id} className="glass-card hover:-translate-y-0.5 transition-all duration-200">
-              <CardContent className="p-5 space-y-4">
-                {/* Owner header */}
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-xl bg-violet-500/20 flex items-center justify-center text-violet-400 font-bold text-sm shrink-0">
+            <Card
+              key={owner.id}
+              className="border-border/50 hover:border-border transition-colors cursor-pointer"
+              onClick={() => openOwnerDetail(owner.id)}
+            >
+              <CardContent className="p-3">
+                <div className="flex items-center gap-3">
+                  {/* Avatar */}
+                  <div className="h-9 w-9 rounded-lg bg-violet-500/10 flex items-center justify-center shrink-0">
+                    <span className="text-violet-400 font-semibold text-sm">
                       {owner.name.charAt(0).toUpperCase()}
+                    </span>
+                  </div>
+
+                  {/* Main info */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-medium text-sm">{owner.name}</span>
+                      <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                        {owner.sharePercentage}%
+                      </Badge>
                     </div>
-                    <div>
-                      <p className="font-semibold">{owner.name}</p>
-                      <div className="flex items-center gap-1 mt-0.5">
-                        <Phone className="h-3 w-3 text-muted-foreground" />
-                        <span className="text-xs text-muted-foreground">{owner.phone}</span>
-                      </div>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
+                      <span className="flex items-center gap-1">
+                        <Phone className="h-3 w-3" />
+                        {owner.phone}
+                      </span>
+                      <span>·</span>
+                      <span className="flex items-center gap-1">
+                        <Smartphone className="h-3 w-3" />
+                        {owner.simCount} SIMs
+                      </span>
                     </div>
                   </div>
-                  <div className="flex gap-1">
+
+                  {/* Stats */}
+                  <div className="text-right shrink-0 hidden sm:block">
+                    <div className="flex items-center gap-3 text-xs">
+                      <div>
+                        <p className="text-muted-foreground">Prize</p>
+                        <p className="font-medium">{formatCurrency(owner.totalPrize)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Cut</p>
+                        <p className="font-medium text-emerald-400">{formatCurrency(owner.totalMyCut)}</p>
+                      </div>
+                      {owner.remainingMyCut > 0 && (
+                        <div className="flex items-center gap-1 text-amber-400">
+                          <AlertCircle className="h-3 w-3" />
+                          <span>{formatCurrency(owner.remainingMyCut)}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Actions - stop propagation */}
+                  <div 
+                    className="flex items-center gap-1 shrink-0"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <Button
-                      size="icon"
                       variant="ghost"
-                      className="h-8 w-8"
+                      size="icon"
+                      className="h-7 w-7"
                       onClick={() => {
                         setEditingOwner(owner);
                         setEditName(owner.name);
@@ -193,48 +254,28 @@ export default function OwnersPage() {
                         setEditShare(String(owner.sharePercentage));
                         setEditOpen(true);
                       }}
-                      id={`edit-owner-${owner.id}`}
                     >
                       <Edit2 className="h-3.5 w-3.5" />
                     </Button>
                     <Button
-                      size="icon"
                       variant="ghost"
-                      className="h-8 w-8 hover:text-red-400"
+                      size="icon"
+                      className="h-7 w-7 text-destructive hover:text-destructive"
                       onClick={() => handleDelete(owner)}
-                      id={`delete-owner-${owner.id}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
                   </div>
                 </div>
 
-                {/* Share badge */}
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-full bg-primary/20 text-primary text-xs font-medium border border-primary/30">
-                    {owner.sharePercentage}% share
-                  </span>
-                </div>
-
-                {/* Stats */}
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="bg-secondary/40 rounded-lg p-2">
-                    <Smartphone className="h-3.5 w-3.5 mx-auto mb-1 text-muted-foreground" />
-                    <p className="text-xs text-muted-foreground">SIMs</p>
-                    <p className="text-sm font-bold">{owner.simCount}</p>
-                  </div>
-                  <div className="bg-secondary/40 rounded-lg p-2">
-                    <Trophy className="h-3.5 w-3.5 mx-auto mb-1 text-amber-400" />
-                    <p className="text-xs text-muted-foreground">Wins</p>
-                    <p className="text-sm font-bold">{owner.totalWins}</p>
-                  </div>
-                  <div className="bg-secondary/40 rounded-lg p-2">
-                    <Wallet className="h-3.5 w-3.5 mx-auto mb-1 text-emerald-400" />
-                    <p className="text-xs text-muted-foreground">My Cut</p>
-                    <p className="text-sm font-bold text-emerald-400">
-                      {formatCurrency(owner.totalMyCut)}
-                    </p>
-                  </div>
+                {/* Mobile stats */}
+                <div className="flex items-center gap-3 mt-2 pt-2 border-t border-border/50 sm:hidden">
+                  <span className="text-xs text-muted-foreground">Prize: {formatCurrency(owner.totalPrize)}</span>
+                  <span className="text-xs text-emerald-400">Cut: {formatCurrency(owner.totalMyCut)}</span>
+                  {owner.remainingMyCut > 0 && (
+                    <span className="text-xs text-amber-400">Remaining: {formatCurrency(owner.remainingMyCut)}</span>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -244,54 +285,54 @@ export default function OwnersPage() {
 
       {/* Add Owner Dialog */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-primary" />
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <Users className="h-4 w-4 text-primary" />
               Add Owner
             </DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleAdd} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="owner-name">Name *</Label>
+          <form onSubmit={handleAdd} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Name *</Label>
               <Input
-                id="owner-name"
                 placeholder="e.g. Abiye"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 required
+                className="h-9 text-sm"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="owner-phone">Phone *</Label>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Phone *</Label>
               <Input
-                id="owner-phone"
                 placeholder="e.g. 0911234567"
                 value={newPhone}
                 onChange={(e) => setNewPhone(e.target.value)}
                 required
+                className="h-9 text-sm"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="owner-share">Share Percentage (%)</Label>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Share Percentage (%)</Label>
               <Input
-                id="owner-share"
                 type="number"
                 min="0"
                 max="100"
                 step="0.1"
                 value={newShare}
                 onChange={(e) => setNewShare(e.target.value)}
+                className="h-9 text-sm"
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[10px] text-muted-foreground">
                 My cut = Owner's amount × this percentage
               </p>
             </div>
             <DialogFooter className="gap-2">
-              <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
+              <Button type="button" variant="outline" size="sm" onClick={() => setAddOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={addLoading}>
+              <Button type="submit" size="sm" disabled={addLoading}>
                 {addLoading ? "Adding..." : "Add Owner"}
               </Button>
             </DialogFooter>
@@ -301,48 +342,75 @@ export default function OwnersPage() {
 
       {/* Edit Owner Dialog */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Edit Owner</DialogTitle>
+            <DialogTitle className="text-base">Edit Owner</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleEdit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="edit-owner-name">Name</Label>
+          <form onSubmit={handleEdit} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Name</Label>
               <Input
-                id="edit-owner-name"
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
+                className="h-9 text-sm"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-owner-phone">Phone</Label>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Phone</Label>
               <Input
-                id="edit-owner-phone"
                 value={editPhone}
                 onChange={(e) => setEditPhone(e.target.value)}
+                className="h-9 text-sm"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-owner-share">Share Percentage (%)</Label>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Share Percentage (%)</Label>
               <Input
-                id="edit-owner-share"
                 type="number"
                 min="0"
                 max="100"
                 step="0.1"
                 value={editShare}
                 onChange={(e) => setEditShare(e.target.value)}
+                className="h-9 text-sm"
               />
             </div>
             <DialogFooter className="gap-2">
-              <Button type="button" variant="outline" onClick={() => setEditOpen(false)}>
+              <Button type="button" variant="outline" size="sm" onClick={() => setEditOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit">Save Changes</Button>
+              <Button type="submit" size="sm">Save</Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Owner Detail Modal */}
+      <OwnerDetailModal
+        ownerId={selectedOwnerId}
+        open={ownerDetailOpen}
+        onOpenChange={setOwnerDetailOpen}
+        onSimClick={(simId) => {
+          setOwnerDetailOpen(false);
+          openSimDetail(simId);
+        }}
+      />
+
+      {/* SIM Detail Modal */}
+      <SimDetailModal
+        simId={selectedSimId}
+        open={simDetailOpen}
+        onOpenChange={setSimDetailOpen}
+        onEdit={() => {
+          setSimDetailOpen(false);
+          // Refresh owners after edit
+          fetchOwners();
+        }}
+        onDelete={() => {
+          setSimDetailOpen(false);
+          fetchOwners();
+        }}
+      />
     </div>
   );
 }

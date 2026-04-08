@@ -1,6 +1,76 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
+// GET /api/owners/[id]
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+
+    const owner = await prisma.owner.findUnique({
+      where: { id },
+      include: {
+        simNumbers: {
+          include: {
+            wins: {
+              select: {
+                prizeAmount: true,
+                myCut: true,
+                prizeStatus: true,
+              },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+        },
+      },
+    });
+
+    if (!owner) {
+      return NextResponse.json({ error: "Owner not found" }, { status: 404 });
+    }
+
+    // Calculate totals
+    const totalPrize = owner.simNumbers.reduce((sum, sim) => sum + sim.totalPrize, 0);
+    const totalMyCut = owner.simNumbers.reduce((sum, sim) => sum + sim.totalMyCut, 0);
+    
+    // Calculate remaining My Cut (not yet paid)
+    const remainingMyCut = owner.simNumbers.reduce((sum, sim) => {
+      return sum + sim.wins
+        .filter(w => w.prizeStatus !== "PAID")
+        .reduce((wSum, w) => wSum + w.myCut, 0);
+    }, 0);
+
+    return NextResponse.json({
+      id: owner.id,
+      name: owner.name,
+      phone: owner.phone,
+      sharePercentage: owner.sharePercentage,
+      createdAt: owner.createdAt,
+      simCount: owner.simNumbers.length,
+      totalPrize,
+      totalMyCut,
+      remainingMyCut,
+      simNumbers: owner.simNumbers.map(sim => ({
+        id: sim.id,
+        phoneNumber: sim.phoneNumber,
+        simName: sim.simName,
+        totalWins: sim.totalWins,
+        totalPrize: sim.totalPrize,
+        totalMyCut: sim.totalMyCut,
+        lastWinDate: sim.lastWinDate,
+        isBanned: sim.isBanned,
+        lastWin: sim.wins[0] || null,
+      })),
+    });
+  } catch (error) {
+    console.error("GET /api/owners/[id] error:", error);
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json({ error: "Failed to fetch owner", details: errorMessage }, { status: 500 });
+  }
+}
+
 // PATCH /api/owners/[id]
 export async function PATCH(
   request: NextRequest,
@@ -33,6 +103,7 @@ export async function PATCH(
 }
 
 // DELETE /api/owners/[id]
+// Sets owner_id = NULL on all associated SIMs instead of blocking
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -40,16 +111,28 @@ export async function DELETE(
   try {
     const { id } = await params;
 
-    const simCount = await prisma.simNumber.count({ where: { ownerId: id } });
-    if (simCount > 0) {
-      return NextResponse.json(
-        { error: `Cannot delete owner with ${simCount} SIM number(s). Reassign them first.` },
-        { status: 409 }
-      );
+    const existing = await prisma.owner.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: "Owner not found" }, { status: 404 });
     }
 
-    await prisma.owner.delete({ where: { id } });
-    return NextResponse.json({ success: true });
+    // Transaction: Update all SIMs to have NULL owner, then delete owner
+    await prisma.$transaction([
+      prisma.simNumber.updateMany({
+        where: { ownerId: id },
+        data: { 
+          ownerId: null,
+          // Set a default custom share percentage when owner is removed
+          customSharePercentage: existing.sharePercentage,
+        },
+      }),
+      prisma.owner.delete({ where: { id } }),
+    ]);
+
+    return NextResponse.json({ 
+      success: true, 
+      message: "Owner deleted. SIMs are now unassigned." 
+    });
   } catch (error) {
     console.error("DELETE /api/owners/[id] error:", error);
     return NextResponse.json({ error: "Failed to delete owner" }, { status: 500 });

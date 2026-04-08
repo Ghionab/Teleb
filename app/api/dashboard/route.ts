@@ -8,8 +8,12 @@ export async function GET(request: NextRequest) {
       totalNumbers,
       totalWins,
       myCutSum,
-      owedToAdmin,
-      checkingWins,
+      // Calculate outstanding amount (PROCESSING + UNPAID status)
+      outstandingAmount,
+      // Count by prize status
+      processingCount,
+      unpaidCount,
+      paidCount,
       recentWins,
       topNumbers,
     ] = await Promise.all([
@@ -24,14 +28,22 @@ export async function GET(request: NextRequest) {
         _sum: { myCut: true },
       }),
 
-      // I owe admin (myCut where isPaidToMe = false)
+      // Outstanding amount (myCut where prizeStatus is PROCESSING or UNPAID)
       prisma.win.aggregate({
-        where: { isPaidToMe: false },
+        where: { 
+          prizeStatus: { in: ["PROCESSING", "UNPAID"] }
+        },
         _sum: { myCut: true },
       }),
 
-      // Checking: wins not yet confirmed received from game
-      prisma.win.count({ where: { isReceivedFromGame: false } }),
+      // Processing wins count
+      prisma.win.count({ where: { prizeStatus: "PROCESSING" } }),
+
+      // Unpaid wins count
+      prisma.win.count({ where: { prizeStatus: "UNPAID" } }),
+
+      // Paid wins count
+      prisma.win.count({ where: { prizeStatus: "PAID" } }),
 
       // Recent wins
       prisma.win.findMany({
@@ -65,8 +77,10 @@ export async function GET(request: NextRequest) {
         totalNumbers,
         totalWins,
         totalEarned: myCutSum._sum.myCut || 0,
-        iOweAdmin: owedToAdmin._sum.myCut || 0,
-        checkingCount: checkingWins,
+        outstandingAmount: outstandingAmount._sum.myCut || 0,
+        processingCount,
+        unpaidCount,
+        paidCount,
       },
       recentWins,
       topNumbers,

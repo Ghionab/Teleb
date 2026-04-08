@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isOnCooldown, calculateRevenue, getCooldownReadyDate } from "@/lib/utils";
+import { PrizeStatus } from "@prisma/client";
 
 // GET /api/wins
 export async function GET(request: NextRequest) {
@@ -9,14 +10,16 @@ export async function GET(request: NextRequest) {
     const simId = searchParams.get("simId");
     const unpaidOnly = searchParams.get("unpaid") === "true";
     const uncheckedOnly = searchParams.get("unchecked") === "true";
+    const statusFilter = searchParams.get("status"); // PROCESSING, UNPAID, PAID
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "50");
     const skip = (page - 1) * limit;
 
     const where: Record<string, unknown> = {};
     if (simId) where.simNumberId = simId;
-    if (unpaidOnly) where.isPaidToMe = false;
+    if (unpaidOnly) where.prizeStatus = { in: ["PROCESSING", "UNPAID"] };
     if (uncheckedOnly) where.isReceivedFromGame = false;
+    if (statusFilter) where.prizeStatus = statusFilter as PrizeStatus;
 
     const [wins, total] = await Promise.all([
       prisma.win.findMany({
@@ -54,9 +57,9 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { simNumberId, prizeAmount, winDatetime, actualReceivedAmount } = body;
+    const { simNumberId, prizeAmount, winDate, winTime, actualReceivedAmount, prizeStatus } = body;
 
-    if (!simNumberId || !prizeAmount) {
+    if (!simNumberId || prizeAmount === undefined) {
       return NextResponse.json(
         { error: "simNumberId and prizeAmount are required" },
         { status: 400 }
@@ -90,8 +93,27 @@ export async function POST(request: NextRequest) {
     }
 
     const prize = parseFloat(prizeAmount);
-    const { ownerAmount, myCut } = calculateRevenue(prize, sim.owner.sharePercentage);
-    const winTime = winDatetime ? new Date(winDatetime) : new Date();
+    
+    // Determine share percentage (owner or custom)
+    const sharePercentage = sim.owner?.sharePercentage ?? sim.customSharePercentage ?? 20;
+    const { ownerAmount, myCut } = calculateRevenue(prize, sharePercentage);
+
+    // Build win datetime from date and time
+    let winDateTime: Date;
+    if (winDate) {
+      const datePart = new Date(winDate);
+      if (winTime) {
+        const [hours, minutes] = winTime.split(":") as [string, string];
+        datePart.setHours(parseInt(hours), parseInt(minutes));
+      } else {
+        datePart.setHours(0, 0, 0, 0);
+      }
+      winDateTime = datePart;
+    } else {
+      winDateTime = new Date();
+    }
+
+    const winStatus = (prizeStatus as PrizeStatus) || PrizeStatus.PROCESSING;
 
     // Transaction: create win + update sim totals
     const [win] = await prisma.$transaction([
@@ -102,7 +124,11 @@ export async function POST(request: NextRequest) {
           ownerAmount,
           myCut,
           actualReceivedAmount: actualReceivedAmount ? parseFloat(actualReceivedAmount) : null,
-          winDatetime: winTime,
+          winDatetime: winDateTime,
+          prizeStatus: winStatus,
+          // Sync isReceivedFromGame and isPaidToMe with prizeStatus
+          isReceivedFromGame: winStatus === "UNPAID" || winStatus === "PAID",
+          isPaidToMe: winStatus === "PAID",
         },
         include: {
           simNumber: {
@@ -116,7 +142,7 @@ export async function POST(request: NextRequest) {
           totalWins: { increment: 1 },
           totalPrize: { increment: prize },
           totalMyCut: { increment: myCut },
-          lastWinDate: winTime,
+          lastWinDate: winDateTime,
         },
       }),
     ]);
