@@ -139,15 +139,15 @@ export async function PATCH(
         if (myCutDelta !== 0) {
           simUpdateData.totalMyCut = sim.totalMyCut + myCutDelta;
         }
-        if (newWinDate) {
-          // Only update lastWinDate if this is the latest win or if the new date is later
-          const currentLatestWin = await tx.win.findFirst({
-            where: { simNumberId: simId },
-            orderBy: { winDatetime: "desc" },
-          });
-          if (currentLatestWin?.id === id) {
-            simUpdateData.lastWinDate = newWinDate;
-          }
+        // Always recalculate lastWinDate from actual latest win after date edit
+        const actualLatestWin = await tx.win.findFirst({
+          where: { simNumberId: simId },
+          orderBy: { winDatetime: "desc" },
+        });
+        if (actualLatestWin) {
+          simUpdateData.lastWinDate = actualLatestWin.winDatetime;
+        } else {
+          simUpdateData.lastWinDate = null; // No wins left
         }
 
         if (Object.keys(simUpdateData).length > 0) {
