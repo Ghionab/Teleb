@@ -51,10 +51,11 @@ export default function ReadyPage() {
       const allRes = await fetch("/api/numbers?includeReadyTomorrow=true");
       const allData = await allRes.json();
       
-      // Filter SIMs that will be ready tomorrow (exactly 6 days)
+      // Filter SIMs that will be ready tomorrow (exactly 6 days) - calculate from actual wins
       const tomorrowSims = (allData.numbers || []).filter((sim: ReadySim) => {
-        if (!sim.lastWinDate || sim.isOnCooldown === false) return false;
-        return isReadyTomorrow(new Date(sim.lastWinDate));
+        const latestWin = sim.wins?.[0];
+        if (!latestWin) return false; // Never won, already ready (not tomorrow)
+        return isReadyTomorrow(new Date(latestWin.winDatetime));
       });
       
       setReadyTomorrow(tomorrowSims);
