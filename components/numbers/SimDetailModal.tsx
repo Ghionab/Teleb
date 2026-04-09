@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Dialog,
   DialogContent,
@@ -149,7 +150,10 @@ export function SimDetailModal({
           variant: "success"
         });
         setEditWinOpen(false);
-        fetchSimDetail(); // Refresh to show updated totals
+        fetchSimDetail(); // Refresh modal data
+        // Trigger global refresh to sync across pages (Ready to Play count, etc.)
+        const router = useRouter();
+        router.refresh();
       } else {
         const error = await res.json();
         toast({ 

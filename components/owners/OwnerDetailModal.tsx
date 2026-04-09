@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import {
   Dialog,
   DialogContent,
@@ -19,7 +20,11 @@ import {
   Loader2,
   Copy,
   FileText,
+  CheckSquare,
+  Square,
+  CheckCircle,
 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 
@@ -77,6 +82,8 @@ export function OwnerDetailModal({
   const [owner, setOwner] = useState<OwnerDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState<FilterType>("all");
+  const [selectedWins, setSelectedWins] = useState<Set<string>>(new Set());
+  const [bulkPayLoading, setBulkPayLoading] = useState(false);
 
   useEffect(() => {
     if (open && ownerId) {
@@ -91,10 +98,85 @@ export function OwnerDetailModal({
       const res = await fetch(`/api/owners/${ownerId}`);
       const data = await res.json();
       setOwner(data);
+      // Clear selection when data refreshes
+      setSelectedWins(new Set());
     } catch (error) {
       toast({ title: "Error", description: "Failed to load owner details", variant: "destructive" });
     } finally {
       setLoading(false);
+    }
+  }
+
+  // Toggle individual win selection
+  const toggleWinSelection = (winId: string) => {
+    setSelectedWins(prev => {
+      const next = new Set(prev);
+      if (next.has(winId)) {
+        next.delete(winId);
+      } else {
+        next.add(winId);
+      }
+      return next;
+    });
+  };
+
+  // Select/deselect all unpaid wins
+  const toggleSelectAllUnpaid = () => {
+    const unpaidWinIds = filteredWins
+      .filter(w => w.prizeStatus !== "PAID")
+      .map(w => w.id);
+    
+    const allUnpaidSelected = unpaidWinIds.every(id => selectedWins.has(id));
+    
+    if (allUnpaidSelected) {
+      // Deselect all unpaid
+      setSelectedWins(prev => {
+        const next = new Set(prev);
+        unpaidWinIds.forEach(id => next.delete(id));
+        return next;
+      });
+    } else {
+      // Select all unpaid
+      setSelectedWins(prev => {
+        const next = new Set(prev);
+        unpaidWinIds.forEach(id => next.add(id));
+        return next;
+      });
+    }
+  };
+
+  // Bulk mark as paid
+  async function bulkMarkAsPaid() {
+    if (selectedWins.size === 0) return;
+    
+    setBulkPayLoading(true);
+    try {
+      const res = await fetch("/api/wins/bulk-pay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ winIds: Array.from(selectedWins) }),
+      });
+
+      if (res.ok) {
+        const result = await res.json();
+        toast({ 
+          title: "Success", 
+          description: `Marked ${result.updatedCount} wins as paid`,
+          variant: "success"
+        });
+        setSelectedWins(new Set());
+        fetchOwnerDetail(); // Refresh modal data
+        // Trigger global refresh to sync across pages
+        const router = useRouter();
+        router.refresh();
+      } else {
+        const error = await res.json();
+        toast({ title: "Error", description: error.error || "Failed to update", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Error", description: "Network error", variant: "destructive" });
+    } finally {
+      setBulkPayLoading(false);
     }
   }
 
@@ -256,53 +338,84 @@ export function OwnerDetailModal({
             {/* Win History with Filters */}
             <Card className="border-border/50">
               <CardContent className="p-4 space-y-4">
-                {/* Header with Filter Tabs and Copy Button */}
-                <div className="flex items-center justify-between flex-wrap gap-3">
-                  <h3 className="font-medium text-xs text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
-                    <FileText className="h-3.5 w-3.5" />
-                    Win History ({filteredWins.length})
-                  </h3>
-                  
-                  <div className="flex items-center gap-2">
-                    {/* Filter Buttons */}
-                    <div className="flex items-center bg-secondary rounded-lg p-0.5 h-8">
+                {/* Header with Filter Tabs, Select All, and Bulk Actions */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between flex-wrap gap-3">
+                    <h3 className="font-medium text-xs text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+                      <FileText className="h-3.5 w-3.5" />
+                      Win History ({filteredWins.length})
+                    </h3>
+                    
+                    <div className="flex items-center gap-2">
+                      {/* Filter Buttons */}
+                      <div className="flex items-center bg-secondary rounded-lg p-0.5 h-8">
+                        <Button
+                          variant={filter === "all" ? "secondary" : "ghost"}
+                          size="sm"
+                          className="h-7 text-xs px-3"
+                          onClick={() => setFilter("all")}
+                        >
+                          All
+                        </Button>
+                        <Button
+                          variant={filter === "unpaid" ? "secondary" : "ghost"}
+                          size="sm"
+                          className="h-7 text-xs px-3"
+                          onClick={() => setFilter("unpaid")}
+                        >
+                          Unpaid
+                        </Button>
+                        <Button
+                          variant={filter === "paid" ? "secondary" : "ghost"}
+                          size="sm"
+                          className="h-7 text-xs px-3"
+                          onClick={() => setFilter("paid")}
+                        >
+                          Paid
+                        </Button>
+                      </div>
+                      
                       <Button
-                        variant={filter === "all" ? "secondary" : "ghost"}
+                        variant="outline"
                         size="sm"
-                        className="h-7 text-xs px-3"
-                        onClick={() => setFilter("all")}
+                        className="h-8 gap-1.5 text-xs"
+                        onClick={copyReport}
+                        disabled={filteredWins.length === 0}
                       >
-                        All
-                      </Button>
-                      <Button
-                        variant={filter === "unpaid" ? "secondary" : "ghost"}
-                        size="sm"
-                        className="h-7 text-xs px-3"
-                        onClick={() => setFilter("unpaid")}
-                      >
-                        Unpaid
-                      </Button>
-                      <Button
-                        variant={filter === "paid" ? "secondary" : "ghost"}
-                        size="sm"
-                        className="h-7 text-xs px-3"
-                        onClick={() => setFilter("paid")}
-                      >
-                        Paid
+                        <Copy className="h-3.5 w-3.5" />
+                        Copy Report
                       </Button>
                     </div>
-                    
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-8 gap-1.5 text-xs"
-                      onClick={copyReport}
-                      disabled={filteredWins.length === 0}
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                      Copy Report
-                    </Button>
                   </div>
+
+                  {/* Bulk Actions Bar */}
+                  {filteredWins.some(w => w.prizeStatus !== "PAID") && (
+                    <div className="flex items-center justify-between p-2 rounded-lg bg-secondary/30 border border-border/50">
+                      <div className="flex items-center gap-3">
+                        <Checkbox
+                          checked={filteredWins.filter(w => w.prizeStatus !== "PAID").every(w => selectedWins.has(w.id))}
+                          onCheckedChange={toggleSelectAllUnpaid}
+                          className="h-4 w-4"
+                        />
+                        <span className="text-xs text-muted-foreground">
+                          Select All Unpaid ({filteredWins.filter(w => w.prizeStatus !== "PAID").length})
+                        </span>
+                      </div>
+                      
+                      {selectedWins.size > 0 && (
+                        <Button
+                          variant="default"
+                          size="sm"
+                          className="h-7 text-xs gap-1.5 bg-emerald-500 hover:bg-emerald-600"
+                          onClick={bulkMarkAsPaid}
+                          disabled={bulkPayLoading}
+                        >
+                          <CheckCircle className="h-3.5 w-3.5" />
+                          {bulkPayLoading ? "Processing..." : `Mark ${selectedWins.size} as Paid`}
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Win List */}
@@ -321,14 +434,27 @@ export function OwnerDetailModal({
                       const share = actual75 * (owner.sharePercentage / 100);
                       const status = statusConfig[win.prizeStatus];
                       
+                      const isPaid = win.prizeStatus === "PAID";
+                      
                       return (
                         <div
                           key={win.id}
-                          className="p-3 rounded-lg bg-secondary/30 border border-border/50 space-y-2"
+                          className={`p-3 rounded-lg border space-y-2 transition-colors ${
+                            selectedWins.has(win.id) 
+                              ? "bg-emerald-500/5 border-emerald-500/30" 
+                              : "bg-secondary/30 border-border/50"
+                          }`}
                         >
-                          {/* Header: Phone & Status */}
+                          {/* Header: Checkbox, Phone & Status */}
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
+                              {!isPaid && (
+                                <Checkbox
+                                  checked={selectedWins.has(win.id)}
+                                  onCheckedChange={() => toggleWinSelection(win.id)}
+                                  className="h-4 w-4"
+                                />
+                              )}
                               <Smartphone className="h-3.5 w-3.5 text-muted-foreground" />
                               <span className="font-medium text-sm">{win.simPhone}</span>
                               {win.simName && (

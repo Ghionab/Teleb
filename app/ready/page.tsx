@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { RegisterWinDialog } from "@/components/wins/RegisterWinDialog";
 import { SimDetailModal } from "@/components/numbers/SimDetailModal";
-import { formatDate, getDaysAgo, getDaysUntilReady } from "@/lib/utils";
+import { formatDate, getDaysAgo, getDaysUntilReady, isReadyTomorrow } from "@/lib/utils";
 
 interface ReadySim {
   id: string;
@@ -30,6 +30,7 @@ interface ReadySim {
 
 export default function ReadyPage() {
   const [numbers, setNumbers] = useState<ReadySim[]>([]);
+  const [readyTomorrow, setReadyTomorrow] = useState<ReadySim[]>([]);
   const [count, setCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [winOpen, setWinOpen] = useState(false);
@@ -40,12 +41,26 @@ export default function ReadyPage() {
   async function fetchReady() {
     setLoading(true);
     try {
-      const res = await fetch("/api/numbers/ready");
-      const data = await res.json();
-      setNumbers(data.numbers || []);
-      setCount(data.count || 0);
+      // Fetch ready SIMs
+      const readyRes = await fetch("/api/numbers/ready");
+      const readyData = await readyRes.json();
+      setNumbers(readyData.numbers || []);
+      setCount(readyData.count || 0);
+      
+      // Fetch all SIMs to calculate ready tomorrow
+      const allRes = await fetch("/api/numbers?includeReadyTomorrow=true");
+      const allData = await allRes.json();
+      
+      // Filter SIMs that will be ready tomorrow (exactly 6 days)
+      const tomorrowSims = (allData.numbers || []).filter((sim: ReadySim) => {
+        if (!sim.lastWinDate || sim.isOnCooldown === false) return false;
+        return isReadyTomorrow(new Date(sim.lastWinDate));
+      });
+      
+      setReadyTomorrow(tomorrowSims);
     } catch {
       setNumbers([]);
+      setReadyTomorrow([]);
     } finally {
       setLoading(false);
     }
@@ -162,6 +177,92 @@ export default function ReadyPage() {
               </Card>
             );
           })}
+        </div>
+      )}
+
+      {/* Ready Tomorrow Preview Section */}
+      {readyTomorrow.length > 0 && (
+        <div className="space-y-3 pt-4 border-t border-border/50">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
+                <Clock className="h-4 w-4" />
+                Ready Tomorrow
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {readyTomorrow.length} SIM{readyTomorrow.length !== 1 ? "s" : ""} will be ready at midnight
+              </p>
+            </div>
+            <Badge variant="outline" className="text-[10px] px-2 py-0.5 text-amber-400 border-amber-400/30">
+              Coming Soon
+            </Badge>
+          </div>
+          
+          <div className="space-y-2 opacity-75">
+            {readyTomorrow.map((sim) => {
+              const lastWinStr = sim.wins[0]?.winDatetime;
+              
+              return (
+                <Card
+                  key={sim.id}
+                  className="border-border/30 hover:border-border/50 transition-colors"
+                >
+                  <CardContent className="p-3">
+                    <div className="flex items-center gap-3">
+                      {/* Status indicator */}
+                      <div className="h-8 w-8 rounded-lg bg-amber-500/10 flex items-center justify-center shrink-0">
+                        <Clock className="h-4 w-4 text-amber-400" />
+                      </div>
+
+                      {/* Info */}
+                      <div 
+                        className="flex-1 min-w-0 cursor-pointer"
+                        onClick={() => openDetail(sim.id)}
+                      >
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-medium text-sm">{sim.phoneNumber}</span>
+                          {sim.simName && (
+                            <span className="text-xs text-muted-foreground">
+                              — {sim.simName}
+                            </span>
+                          )}
+                          <Badge className="bg-amber-500/20 text-amber-400 text-[10px] px-1.5 py-0">
+                            Ready Tomorrow
+                          </Badge>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
+                          <span>{sim.owner?.name || "Unassigned"}</span>
+                          {sim.owner && <span>· {sim.owner.sharePercentage}%</span>}
+                          {!sim.owner && sim.customSharePercentage && (
+                            <span>· Custom {sim.customSharePercentage}%</span>
+                          )}
+                          <span>·</span>
+                          <span>{sim.totalWins} win{sim.totalWins !== 1 ? "s" : ""}</span>
+                          {lastWinStr && (
+                            <>
+                              <span>·</span>
+                              <span>Last win: {formatDate(lastWinStr)} ({getDaysAgo(lastWinStr)})</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* No Action Button - Coming Soon */}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-1.5 shrink-0 text-xs h-8 opacity-50 cursor-not-allowed"
+                        disabled
+                      >
+                        <Clock className="h-3 w-3" />
+                        Wait
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
         </div>
       )}
 
