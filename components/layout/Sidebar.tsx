@@ -12,6 +12,7 @@ import {
   Menu,
   X,
   History,
+  Calendar,
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -40,6 +41,12 @@ const navItems = [
     href: "/history",
     icon: History,
     description: "All wins",
+  },
+  {
+    label: "Yesterday",
+    href: "/yesterday",
+    icon: Calendar,
+    description: "Yesterday's wins",
   },
   {
     label: "Unpaid Wins",

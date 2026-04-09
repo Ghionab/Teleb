@@ -6,7 +6,10 @@ import {
   Clock,
   Loader2,
   Smartphone,
+  Download,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { toast } from "@/hooks/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -63,6 +66,54 @@ export default function WinHistoryPage() {
     fetchWins();
   }, [fetchWins]);
 
+  function exportToTxt() {
+    if (wins.length === 0) {
+      toast({ title: "No wins to export", variant: "destructive" });
+      return;
+    }
+
+    // Generate export content
+    const lines: string[] = [];
+    lines.push("WIN HISTORY EXPORT");
+    lines.push(`Filter: ${filter.toUpperCase()}`);
+    lines.push(`Generated: ${new Date().toLocaleString()}`);
+    lines.push(`Total Records: ${wins.length}`);
+    lines.push("=" .repeat(60));
+    lines.push("");
+
+    wins.forEach((win, index) => {
+      const date = new Date(win.winDatetime);
+      const dateStr = `${(date.getMonth() + 1).toString().padStart(2, "0")}/${date.getDate().toString().padStart(2, "0")}/${date.getFullYear()}`;
+      const status = win.prizeStatus === "PAID" ? "Paid" : "Unpaid";
+      const ownerName = win.simNumber.owner?.name || "Unassigned";
+
+      lines.push(`${index + 1}. Number: ${win.simNumber.phoneNumber} | Date: ${dateStr} | Prize: $${win.prizeAmount.toFixed(2)} | My Cut: $${win.myCut.toFixed(2)} | Status: ${status},${ownerName}`);
+    });
+
+    lines.push("");
+    lines.push("=" .repeat(60));
+    lines.push(`Total Prize: $${wins.reduce((sum, w) => sum + w.prizeAmount, 0).toFixed(2)}`);
+    lines.push(`Total My Cut: $${wins.reduce((sum, w) => sum + w.myCut, 0).toFixed(2)}`);
+
+    // Create and download file
+    const content = lines.join("\n");
+    const blob = new Blob([content], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `win-history-${filter}-${new Date().toISOString().split("T")[0]}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    toast({ 
+      title: "Export complete", 
+      description: `${wins.length} wins exported to .txt file`,
+      variant: "success"
+    });
+  }
+
   const filterTabs = [
     { label: "All", value: "all" as const, count: total },
     { label: "Unpaid", value: "unpaid" as const },
@@ -81,9 +132,10 @@ export default function WinHistoryPage() {
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
-        {filterTabs.map((tab) => (
+      {/* Filters + Export */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {filterTabs.map((tab) => (
           <button
             key={tab.value}
             onClick={() => setFilter(tab.value)}
@@ -103,6 +155,18 @@ export default function WinHistoryPage() {
             )}
           </button>
         ))}
+        </div>
+
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 text-xs gap-1.5"
+          onClick={exportToTxt}
+          disabled={wins.length === 0}
+        >
+          <Download className="h-3.5 w-3.5" />
+          Export All
+        </Button>
       </div>
 
       {/* Win List - Compact Layout */}

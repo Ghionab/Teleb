@@ -10,6 +10,7 @@ import {
   Loader2,
   Smartphone,
   ChevronRight,
+  Download,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -147,6 +148,57 @@ export default function UnpaidPage() {
     toast({ title: "Copied to clipboard!" });
   }
 
+  function exportToTxt() {
+    const winsToExport = selected.size > 0 
+      ? wins.filter((w) => selected.has(w.id))
+      : wins;
+
+    if (winsToExport.length === 0) {
+      toast({ title: "No wins to export", variant: "destructive" });
+      return;
+    }
+
+    // Generate export content
+    const lines: string[] = [];
+    lines.push("UNPAID WINS EXPORT");
+    lines.push(`Generated: ${new Date().toLocaleString()}`);
+    lines.push(`Total Records: ${winsToExport.length}`);
+    lines.push("=" .repeat(60));
+    lines.push("");
+
+    winsToExport.forEach((win, index) => {
+      const date = new Date(win.winDatetime);
+      const dateStr = `${(date.getMonth() + 1).toString().padStart(2, "0")}/${date.getDate().toString().padStart(2, "0")}/${date.getFullYear()}`;
+      const status = win.prizeStatus === "PAID" ? "Paid" : "Unpaid";
+      const ownerName = win.simNumber.owner?.name || "Unassigned";
+
+      lines.push(`${index + 1}. Number: ${win.simNumber.phoneNumber} | Date: ${dateStr} | Prize: $${win.prizeAmount.toFixed(2)} | My Cut: $${win.myCut.toFixed(2)} | Status: ${status},${ownerName}`);
+    });
+
+    lines.push("");
+    lines.push("=" .repeat(60));
+    lines.push(`Total Prize: $${winsToExport.reduce((sum, w) => sum + w.prizeAmount, 0).toFixed(2)}`);
+    lines.push(`Total My Cut: $${winsToExport.reduce((sum, w) => sum + w.myCut, 0).toFixed(2)}`);
+
+    // Create and download file
+    const content = lines.join("\n");
+    const blob = new Blob([content], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `unpaid-wins-export-${new Date().toISOString().split("T")[0]}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    toast({ 
+      title: "Export complete", 
+      description: `${winsToExport.length} wins exported to .txt file`,
+      variant: "success"
+    });
+  }
+
   function openDetail(simId: string) {
     setSelectedSimId(simId);
     setDetailOpen(true);
@@ -179,6 +231,17 @@ export default function UnpaidPage() {
             <SelectItem value="UNPAID">Unpaid</SelectItem>
           </SelectContent>
         </Select>
+
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 text-xs gap-1.5"
+          onClick={exportToTxt}
+          disabled={wins.length === 0}
+        >
+          <Download className="h-3.5 w-3.5" />
+          Export {selected.size > 0 ? `(${selected.size})` : "All"}
+        </Button>
 
         {selected.size > 0 && (
           <>
