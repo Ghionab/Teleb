@@ -109,73 +109,49 @@ export default function ReadyPage() {
           </p>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="border rounded-lg divide-y divide-border/50">
           {numbers.map((sim) => {
             const neverWon = !sim.lastWinDate;
             const lastWinStr = sim.wins[0]?.winDatetime;
+            const daysAgo = lastWinStr ? getDaysAgo(lastWinStr) : null;
 
             return (
-              <Card
+              <div
                 key={sim.id}
-                className="border-border/50 hover:border-border transition-colors"
+                className="flex items-center gap-3 px-3 py-2.5 hover:bg-secondary/30 transition-colors cursor-pointer"
+                onClick={() => openDetail(sim.id)}
               >
-                <CardContent className="p-3">
-                  <div className="flex items-center gap-3">
-                    {/* Status indicator */}
-                    <div className="h-8 w-8 rounded-lg bg-emerald-500/10 flex items-center justify-center shrink-0">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                    </div>
-
-                    {/* Info */}
-                    <div 
-                      className="flex-1 min-w-0 cursor-pointer"
-                      onClick={() => openDetail(sim.id)}
-                    >
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium text-sm">{sim.phoneNumber}</span>
-                        {sim.simName && (
-                          <span className="text-xs text-muted-foreground">
-                            — {sim.simName}
-                          </span>
-                        )}
-                        {neverWon ? (
-                          <Badge variant="outline" className="text-[10px] px-1.5 py-0">Never Won</Badge>
-                        ) : (
-                          <Badge className="bg-emerald-500/20 text-emerald-400 text-[10px] px-1.5 py-0 hover:bg-emerald-500/30">Ready</Badge>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                        <span>{sim.owner?.name || "Unassigned"}</span>
-                        {sim.owner && <span>· {sim.owner.sharePercentage}%</span>}
-                        {!sim.owner && sim.customSharePercentage && (
-                          <span>· Custom {sim.customSharePercentage}%</span>
-                        )}
-                        <span>·</span>
-                        <span>{sim.totalWins} win{sim.totalWins !== 1 ? "s" : ""}</span>
-                        {lastWinStr && (
-                          <>
-                            <span>·</span>
-                            <span>Last win: {formatDate(lastWinStr)} ({getDaysAgo(lastWinStr)})</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Action */}
-                    <Button
-                      size="sm"
-                      className="gap-1.5 shrink-0 text-xs h-8"
-                      onClick={() => {
-                        setWinSim(sim);
-                        setWinOpen(true);
-                      }}
-                    >
-                      <Trophy className="h-3 w-3" />
-                      Win
-                    </Button>
+                {/* Left: Phone + Badge */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-sm">{sim.phoneNumber}</span>
+                    <Badge className="bg-emerald-500/20 text-emerald-400 text-[10px] px-1.5 py-0 h-4">
+                      Ready
+                    </Badge>
                   </div>
-                </CardContent>
-              </Card>
+                  <div className="text-xs text-muted-foreground mt-0.5">
+                    {lastWinStr ? formatDate(lastWinStr) : "Never won"} · {sim.owner?.name || "Unassigned"}
+                  </div>
+                </div>
+
+                {/* Right: Ago indicator */}
+                <div className="bg-secondary/50 rounded px-2 py-1 text-xs text-emerald-400 font-medium">
+                  {daysAgo}
+                </div>
+
+                {/* Action: Icon-only button */}
+                <Button
+                  size="icon"
+                  className="h-7 w-7 shrink-0"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setWinSim(sim);
+                    setWinOpen(true);
+                  }}
+                >
+                  <Trophy className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             );
           })}
         </div>
@@ -199,68 +175,40 @@ export default function ReadyPage() {
             </Badge>
           </div>
           
-          <div className="space-y-2 opacity-75">
+          <div className="border rounded-lg divide-y divide-border/50 opacity-75">
             {readyTomorrow.map((sim) => {
               const lastWinStr = sim.wins[0]?.winDatetime;
+              const daysAgo = lastWinStr ? getDaysAgo(lastWinStr) : null;
               
               return (
-                <Card
+                <div
                   key={sim.id}
-                  className="border-border/30 hover:border-border/50 transition-colors"
+                  className="flex items-center gap-3 px-3 py-2.5 hover:bg-secondary/30 transition-colors cursor-pointer"
+                  onClick={() => openDetail(sim.id)}
                 >
-                  <CardContent className="p-3">
-                    <div className="flex items-center gap-3">
-                      {/* Status indicator */}
-                      <div className="h-8 w-8 rounded-lg bg-amber-500/10 flex items-center justify-center shrink-0">
-                        <Clock className="h-4 w-4 text-amber-400" />
-                      </div>
-
-                      {/* Info */}
-                      <div 
-                        className="flex-1 min-w-0 cursor-pointer"
-                        onClick={() => openDetail(sim.id)}
-                      >
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-medium text-sm">{sim.phoneNumber}</span>
-                          {sim.simName && (
-                            <span className="text-xs text-muted-foreground">
-                              — {sim.simName}
-                            </span>
-                          )}
-                          <Badge className="bg-amber-500/20 text-amber-400 text-[10px] px-1.5 py-0">
-                            Ready Tomorrow
-                          </Badge>
-                        </div>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                          <span>{sim.owner?.name || "Unassigned"}</span>
-                          {sim.owner && <span>· {sim.owner.sharePercentage}%</span>}
-                          {!sim.owner && sim.customSharePercentage && (
-                            <span>· Custom {sim.customSharePercentage}%</span>
-                          )}
-                          <span>·</span>
-                          <span>{sim.totalWins} win{sim.totalWins !== 1 ? "s" : ""}</span>
-                          {lastWinStr && (
-                            <>
-                              <span>·</span>
-                              <span>Last win: {formatDate(lastWinStr)} ({getDaysAgo(lastWinStr)})</span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* No Action Button - Coming Soon */}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="gap-1.5 shrink-0 text-xs h-8 opacity-50 cursor-not-allowed"
-                        disabled
-                      >
-                        <Clock className="h-3 w-3" />
-                        Wait
-                      </Button>
+                  {/* Left: Phone + Badge */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-sm">{sim.phoneNumber}</span>
+                      <Badge className="bg-amber-500/20 text-amber-400 text-[10px] px-1.5 py-0 h-4">
+                        Tomorrow
+                      </Badge>
                     </div>
-                  </CardContent>
-                </Card>
+                    <div className="text-xs text-muted-foreground mt-0.5">
+                      {lastWinStr ? formatDate(lastWinStr) : "Never won"} · {sim.owner?.name || "Unassigned"}
+                    </div>
+                  </div>
+
+                  {/* Right: Ago indicator */}
+                  <div className="bg-secondary/50 rounded px-2 py-1 text-xs text-amber-400 font-medium">
+                    {daysAgo}
+                  </div>
+
+                  {/* No action - coming soon */}
+                  <div className="h-7 w-7 shrink-0 flex items-center justify-center text-muted-foreground">
+                    <Clock className="h-3.5 w-3.5" />
+                  </div>
+                </div>
               );
             })}
           </div>
