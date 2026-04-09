@@ -147,7 +147,7 @@ export async function PATCH(
         if (actualLatestWin) {
           simUpdateData.lastWinDate = actualLatestWin.winDatetime;
         } else {
-          simUpdateData.lastWinDate = null; // No wins left
+          simUpdateData.lastWinDate = undefined; // No wins left
         }
 
         if (Object.keys(simUpdateData).length > 0) {
