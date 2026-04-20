@@ -72,7 +72,7 @@ export default function OwnersPage() {
     try {
       const res = await fetch("/api/owners");
       const data = await res.json();
-      setOwners(data);
+      setOwners(Array.isArray(data) ? data : []);
     } catch {
       setOwners([]);
     } finally {

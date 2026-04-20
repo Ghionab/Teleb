@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isOnCooldown, calculateRevenue, getCooldownReadyDate } from "@/lib/utils";
-import { PrizeStatus } from "@prisma/client";
 
 // GET /api/wins
 export async function GET(request: NextRequest) {
@@ -19,7 +18,7 @@ export async function GET(request: NextRequest) {
     if (simId) where.simNumberId = simId;
     if (unpaidOnly) where.prizeStatus = { in: ["PROCESSING", "UNPAID"] };
     if (uncheckedOnly) where.isReceivedFromGame = false;
-    if (statusFilter) where.prizeStatus = statusFilter as PrizeStatus;
+    if (statusFilter) where.prizeStatus = statusFilter;
 
     const [wins, total] = await Promise.all([
       prisma.win.findMany({
@@ -57,7 +56,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { simNumberId, prizeAmount, winDate, winTime, actualReceivedAmount, prizeStatus } = body;
+    const { simNumberId, prizeAmount, winDate, winTime, winDatetime, actualReceivedAmount, prizeStatus } = body;
 
     if (!simNumberId || prizeAmount === undefined) {
       return NextResponse.json(
@@ -100,7 +99,9 @@ export async function POST(request: NextRequest) {
 
     // Build win datetime from date and time
     let winDateTime: Date;
-    if (winDate) {
+    if (winDatetime) {
+      winDateTime = new Date(winDatetime);
+    } else if (winDate) {
       const datePart = new Date(winDate);
       if (winTime) {
         const [hours, minutes] = winTime.split(":") as [string, string];
@@ -113,7 +114,7 @@ export async function POST(request: NextRequest) {
       winDateTime = new Date();
     }
 
-    const winStatus = (prizeStatus as PrizeStatus) || PrizeStatus.PROCESSING;
+    const winStatus = prizeStatus || "PROCESSING";
 
     // Transaction: create win + update sim totals
     const [win] = await prisma.$transaction([

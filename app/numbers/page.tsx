@@ -145,8 +145,8 @@ export default function NumbersPage() {
   useEffect(() => {
     fetch("/api/owners")
       .then((r) => r.json())
-      .then((o) => setOwners(o))
-      .catch(() => {});
+      .then((o) => setOwners(Array.isArray(o) ? o : []))
+      .catch(() => setOwners([]));
   }, []);
 
   async function handleAddNumber(e: React.FormEvent) {

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { PrizeStatus } from "@prisma/client";
 
 // POST /api/wins/bulk-pay - Bulk update wins to PAID status
 export async function POST(request: NextRequest) {
@@ -18,10 +17,10 @@ export async function POST(request: NextRequest) {
       const updateResult = await tx.win.updateMany({
         where: {
           id: { in: winIds },
-          prizeStatus: { not: PrizeStatus.PAID }, // Only update non-paid wins
+          prizeStatus: { not: "PAID" }, // Only update non-paid wins
         },
         data: {
-          prizeStatus: PrizeStatus.PAID,
+          prizeStatus: "PAID",
         },
       });
 

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { calculateRevenue } from "@/lib/utils";
-import { PrizeStatus } from "@prisma/client";
 
 // POST /api/wins/bulk-update-prize - Update prize amounts for multiple wins
 export async function POST(request: NextRequest) {

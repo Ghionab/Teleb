@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { PrizeStatus } from "@prisma/client";
 
 // GET /api/wins/history
 // Global win history with filters (All, Unpaid, Paid)

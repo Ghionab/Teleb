@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { calculateRevenue, isOnCooldown } from "@/lib/utils";
-import { PrizeStatus } from "@prisma/client";
 
 // GET /api/numbers/[id]
 export async function GET(
@@ -27,7 +26,7 @@ export async function GET(
 
     // Calculate computed fields
     const isOnCooldownValue = isOnCooldown(number.lastWinDate);
-    const unpaidCount = number.wins.filter(w => w.prizeStatus !== PrizeStatus.PAID).length;
+    const unpaidCount = number.wins.filter(w => w.prizeStatus !== "PAID").length;
 
     return NextResponse.json({
       ...number,
@@ -171,7 +170,7 @@ export async function PATCH(
           ownerAmount,
           myCut: newMyCut,
           winDatetime: winDateTime,
-          prizeStatus: (prizeStatus as PrizeStatus) || latestWin.prizeStatus,
+          prizeStatus: prizeStatus || latestWin.prizeStatus,
         },
       };
 
@@ -210,7 +209,7 @@ export async function PATCH(
           ownerAmount,
           myCut,
           winDatetime: winDateTime,
-          prizeStatus: (prizeStatus as PrizeStatus) || PrizeStatus.PROCESSING,
+          prizeStatus: prizeStatus || "PROCESSING",
         },
       };
 

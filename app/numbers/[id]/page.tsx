@@ -146,7 +146,8 @@ export default function NumberDetailPage({ params }: { params: Promise<{ id: str
 
   const onCooldown = isOnCooldown(sim.lastWinDate ? new Date(sim.lastWinDate) : null);
   const daysLeft = getDaysUntilReady(sim.lastWinDate || null);
-  const latestWin = sim.wins[0];
+  const wins = sim.wins || [];
+  const latestWin = wins[0];
 
   return (
     <div className="space-y-6 animate-fade-in max-w-4xl mx-auto">
@@ -313,11 +314,11 @@ export default function NumberDetailPage({ params }: { params: Promise<{ id: str
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
             <Clock className="h-4 w-4 text-primary" />
-            Win History ({sim.wins.length})
+            Win History ({wins.length})
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {sim.wins.length === 0 ? (
+          {wins.length === 0 ? (
             <div className="text-center py-8">
               <Trophy className="h-8 w-8 mx-auto mb-2 text-muted-foreground opacity-30" />
               <p className="text-sm text-muted-foreground">No wins yet</p>
@@ -334,7 +335,7 @@ export default function NumberDetailPage({ params }: { params: Promise<{ id: str
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {sim.wins.map((win) => (
+                {wins.map((win) => (
                   <TableRow key={win.id}>
                     <TableCell className="text-sm">{formatDate(win.winDatetime)}</TableCell>
                     <TableCell className="font-medium">

@@ -6,9 +6,8 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "sqlite"
+  url      = "file:./dev.db"
 }
 
 model Owner {
@@ -45,11 +44,6 @@ model SimNumber {
   @@map("sim_numbers")
 }
 
-enum PrizeStatus {
-  PROCESSING
-  UNPAID
-  PAID
-}
 
 model Win {
   id                   String      @id @default(uuid())
@@ -57,7 +51,7 @@ model Win {
   simNumber            SimNumber   @relation(fields: [simNumberId], references: [id], onDelete: Cascade)
   winDatetime          DateTime    @default(now())
   prizeAmount          Float
-  prizeStatus          PrizeStatus @default(PROCESSING)  // Processing, Unpaid, Paid
+  prizeStatus          String      @default("PROCESSING")
   ownerAmount          Float
   myCut                Float
   actualReceivedAmount Float?

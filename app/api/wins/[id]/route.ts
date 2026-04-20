@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { PrizeStatus } from "@prisma/client";
 
 // PATCH /api/wins/[id]
 export async function PATCH(
@@ -37,7 +36,7 @@ export async function PATCH(
       isReceivedFromGame?: boolean;
       isPaidToMe?: boolean;
       actualReceivedAmount?: number | null;
-      prizeStatus?: PrizeStatus;
+      prizeStatus?: string;
       prizeAmount?: number;
       myCut?: number;
       ownerAmount?: number;
@@ -69,7 +68,7 @@ export async function PATCH(
 
     // Handle prizeStatus - sync with boolean flags
     if (prizeStatus !== undefined) {
-      updateData.prizeStatus = prizeStatus as PrizeStatus;
+      updateData.prizeStatus = prizeStatus;
       // Auto-sync boolean flags based on status
       if (prizeStatus === "PROCESSING") {
         updateData.isReceivedFromGame = false;
@@ -88,11 +87,11 @@ export async function PATCH(
       updateData.isReceivedFromGame = isReceivedFromGame;
       // Update prizeStatus based on flags
       if (!isReceivedFromGame) {
-        updateData.prizeStatus = PrizeStatus.PROCESSING;
+        updateData.prizeStatus = "PROCESSING";
       } else if (isReceivedFromGame && (isPaidToMe === undefined ? existing.isPaidToMe : isPaidToMe)) {
-        updateData.prizeStatus = PrizeStatus.PAID;
+        updateData.prizeStatus = "PAID";
       } else if (isReceivedFromGame) {
-        updateData.prizeStatus = PrizeStatus.UNPAID;
+        updateData.prizeStatus = "UNPAID";
       }
     }
 
@@ -100,12 +99,12 @@ export async function PATCH(
       updateData.isPaidToMe = isPaidToMe;
       // Update prizeStatus based on flags
       if (isPaidToMe) {
-        updateData.prizeStatus = PrizeStatus.PAID;
+        updateData.prizeStatus = "PAID";
         updateData.isReceivedFromGame = true;
       } else if (!isPaidToMe && (isReceivedFromGame === undefined ? existing.isReceivedFromGame : isReceivedFromGame)) {
-        updateData.prizeStatus = PrizeStatus.UNPAID;
+        updateData.prizeStatus = "UNPAID";
       } else if (!isPaidToMe) {
-        updateData.prizeStatus = PrizeStatus.PROCESSING;
+        updateData.prizeStatus = "PROCESSING";
       }
     }
 

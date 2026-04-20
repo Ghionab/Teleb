@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isOnCooldown, calculateRevenue } from "@/lib/utils";
-import { PrizeStatus } from "@prisma/client";
 
 // GET /api/numbers
 export async function GET(request: NextRequest) {
@@ -189,7 +188,7 @@ export async function POST(request: NextRequest) {
         ownerAmount,
         myCut,
         winDatetime: winDateTime,
-        prizeStatus: (prizeStatus as PrizeStatus) || PrizeStatus.PROCESSING,
+        prizeStatus: prizeStatus || "PROCESSING",
       };
 
       // Update SIM data with win info
